@@ -146,6 +146,11 @@ JSON Structure Requirement:
 }"""
 
 
+def _model_family(provider: str) -> str:
+    """Vertex AI serves the same Gemini models, so it counts as the gemini family when checking a saved model."""
+    return "gemini" if provider == "vertexai" else provider
+
+
 def _resolve_model(model_name: str) -> tuple[str, str]:
     """
     Resolve an agent model string to (active_provider, bare_model_name).
@@ -169,7 +174,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             fast_provider = next(
                 (p for p, t in MODEL_TIERS.items() if default in t.values()), None
             )
-            if fast_provider is None or fast_provider == provider:
+            if fast_provider is None or _model_family(fast_provider) == _model_family(provider):
                 return provider, default
             # Mismatch — fall through to tier lookup
         if model_name == "standard" and standard:
@@ -177,7 +182,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             std_provider = next(
                 (p for p, t in MODEL_TIERS.items() if standard in t.values()), None
             )
-            if std_provider is None or std_provider == provider:
+            if std_provider is None or _model_family(std_provider) == _model_family(provider):
                 return provider, standard
             # Mismatch — fall through to tier lookup
         if model_name == "advanced" and advanced:
@@ -185,7 +190,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             adv_provider = next(
                 (p for p, t in MODEL_TIERS.items() if advanced in t.values()), None
             )
-            if adv_provider is None or adv_provider == provider:
+            if adv_provider is None or _model_family(adv_provider) == _model_family(provider):
                 return provider, advanced
             # Mismatch — fall through to tier lookup
         resolved = tiers.get(model_name) or default
