@@ -1,5 +1,27 @@
 # Release Notes
 
+## v1.5.1 (unreleased)
+
+### Models
+
+- **Gemini 4 is now the default family.** Fast and Standard use `gemini-4-hydrogen`, Advanced uses `gemini-4-neon`. `gemini-4-carbon` (Ultra-Pro level, likely more than this app needs) is selectable on the setup page. Gemini 3 and `gemini-4-argon` are no longer offered in the dropdowns. A saved configuration that names a Gemini 3 model keeps working until you change it.
+- Saved Fast, Standard and Advanced models were ignored on Vertex AI. Vertex AI is now treated as the Gemini family when a saved model is checked.
+- Temperature is not sent to Gemini 3 or Gemini 4 models.
+
+### Reliability
+
+- Transient model errors (rate limits, overload) are retried with exponential backoff, and the planner failure message is kept.
+- When the model stops at its output limit, the step now fails with a clear message that names the limit. Before, it was retried or scored as a partial output.
+- `system`-type workflows no longer crash at start (`is_planner_delegated` was unbound). No shipped workflow uses that type, so this only affected imported ones.
+
+### Prompts
+
+Run **Update workflows** on the setup page to pick these up on an existing database.
+
+- Technical architect: decision records must be `Proposed`, never `Accepted` or `Approved`.
+- Field definitions: `updatedAt` is not immutable, and human review decisions are passed to the validator that checks the regenerated output.
+- Field definitions validator: `systemGenerated` and `immutable` are independent, and server-maintained mutable fields are valid.
+
 ## v1.5.0
 
 **Release:** https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.0

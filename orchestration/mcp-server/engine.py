@@ -37,7 +37,7 @@ def _cfg():
     """Return current provider config from environment (live — no restart needed)."""
     return {
         "provider":        os.environ.get("LLM_PROVIDER", "gemini").lower(),
-        "default_model":   os.environ.get("DEFAULT_MODEL", "gemini-3.5-flash-lite"),
+        "default_model":   os.environ.get("DEFAULT_MODEL", "gemini-4-hydrogen"),
         "standard_model":  os.environ.get("STANDARD_MODEL", ""),
         "advanced_model":  os.environ.get("ADVANCED_MODEL", ""),
         "ollama_url":      os.environ.get("OLLAMA_BASE_URL", "http://host.docker.internal:11434"),
@@ -52,7 +52,7 @@ def _cfg():
 # Keep module-level aliases for any code that references them directly (backwards compat)
 # These reflect startup values only — use _cfg() inside functions for live values.
 LLM_PROVIDER        = os.environ.get("LLM_PROVIDER", "gemini").lower()
-DEFAULT_MODEL       = os.environ.get("DEFAULT_MODEL", "gemini-3.5-flash-lite")
+DEFAULT_MODEL       = os.environ.get("DEFAULT_MODEL", "gemini-4-hydrogen")
 STANDARD_MODEL      = os.environ.get("STANDARD_MODEL", "")
 ADVANCED_MODEL      = os.environ.get("ADVANCED_MODEL", "")
 OLLAMA_BASE_URL     = os.environ.get("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
@@ -60,8 +60,8 @@ OLLAMA_FALLBACK_MODEL = os.environ.get("OLLAMA_FALLBACK_MODEL", "llama3")
 
 # ── Abstract model tier → provider model mapping ──────────────────────────
 MODEL_TIERS = {
-    "gemini":    {"fast": "gemini-3.5-flash-lite", "standard": "gemini-3.8-flash", "advanced": "gemini-3.1-pro-preview"},
-    "vertexai":  {"fast": "gemini-3.5-flash-lite", "standard": "gemini-3.8-flash", "advanced": "gemini-3.1-pro-preview"},
+    "gemini":    {"fast": "gemini-4-hydrogen", "standard": "gemini-4-hydrogen", "advanced": "gemini-4-neon"},
+    "vertexai":  {"fast": "gemini-4-hydrogen", "standard": "gemini-4-hydrogen", "advanced": "gemini-4-neon"},
     "anthropic": {"fast": "claude-sonnet-5-5", "standard": "claude-sonnet-5-5", "advanced": "claude-opus-5-5"},
     "openai":    {"fast": "gpt-6-luna",       "standard": "gpt-6.1-sol",       "advanced": "gpt-6-astra"},
     "ollama":    {"fast": None,                "standard": None,               "advanced": None},
@@ -69,7 +69,8 @@ MODEL_TIERS = {
 
 # Reverse map: known model name → tier (used for cross-provider conflict resolution)
 _MODEL_TO_TIER = {
-    "gemini-3.1-pro-preview": "advanced", "gemini-4-argon": "advanced", "gemini-3.8-flash": "standard",
+    "gemini-3.1-pro-preview": "advanced", "gemini-4-argon": "advanced", "gemini-4-neon": "advanced", "gemini-4-carbon": "advanced",
+    "gemini-3.8-flash": "standard", "gemini-4-hydrogen": "standard",
     "gemini-3-flash-preview": "standard",
     "gemini-3.5-flash-lite": "fast", "gemini-3.1-flash-lite": "fast",
     "claude-opus-5-5": "advanced",  "claude-sonnet-5-5": "standard",
@@ -960,7 +961,7 @@ async def _handle_start(event: dict, queue: asyncio.Queue):
             a["agentType"] = "MCP_LLM_DELEGATE"
 
     workflow_type = workflow_doc.get("workflowType", "mcp")
-    
+
     if workflow_type == "system":
         log.info(f"[{session_id}] System workflow detected. Bypassing planner.")
         steps = [{"step_index": i, "step_type": "AI" if not a.get("agentType", "").startswith("MCP_") else "MCP_PAUSE", "agents": [a["agentId"]]} for i, a in enumerate(workflow_agents)]

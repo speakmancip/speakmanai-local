@@ -8,8 +8,8 @@ root = pathlib.Path(r"D:\git\speakmanai\speakmanai_light\speakmanai_lite")
 sys.path.insert(0, str(root)); sys.path.insert(0, str(root / "orchestration" / "mcp-server"))
 import launcher, engine
 cases = {
- "gemini":   {"llm_provider":"gemini","gemini_api_key":"k","default_model":"gemini-3.8-flash","standard_model":"gemini-3.5-flash-lite","advanced_model":"gemini-3.8-flash"},
- "vertexai": {"llm_provider":"vertexai","gcp_project_id":"p","gcp_region":"us-east1","default_model":"gemini-3.8-flash","standard_model":"gemini-3.5-flash-lite","advanced_model":"gemini-4-argon"},
+ "gemini":   {"llm_provider":"gemini","gemini_api_key":"k","default_model":"gemini-4-hydrogen","standard_model":"gemini-4-neon","advanced_model":"gemini-4-hydrogen"},
+ "vertexai": {"llm_provider":"vertexai","gcp_project_id":"p","gcp_region":"us-east1","default_model":"gemini-4-hydrogen","standard_model":"gemini-4-neon","advanced_model":"gemini-4-carbon"},
  "anthropic":{"llm_provider":"anthropic","anthropic_api_key":"k","default_model":"claude-opus-5-5","standard_model":"claude-sonnet-4-6","advanced_model":"claude-fable-5"},
  "openai":   {"llm_provider":"openai","openai_api_key":"k","default_model":"gpt-6.1-sol","standard_model":"gpt-4o","advanced_model":"gpt-6.1-sol"},
 }

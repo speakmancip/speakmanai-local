@@ -27,9 +27,9 @@ RAW_EVENTS_DB_NAME=speakmanai_db
 
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=AIza...
-DEFAULT_MODEL=gemini-3.5-flash-lite
-STANDARD_MODEL=gemini-3.8-flash
-ADVANCED_MODEL=gemini-3.1-pro-preview
+DEFAULT_MODEL=gemini-4-hydrogen
+STANDARD_MODEL=gemini-4-hydrogen
+ADVANCED_MODEL=gemini-4-neon
 ```
 
 **Claude**
@@ -81,9 +81,9 @@ RAW_EVENTS_DB_NAME=speakmanai_db
 LLM_PROVIDER=vertexai
 GCP_PROJECT_ID=my-gcp-project
 GCP_REGION=us-east1
-DEFAULT_MODEL=gemini-3.5-flash-lite
-STANDARD_MODEL=gemini-3.8-flash
-ADVANCED_MODEL=gemini-3.1-pro-preview
+DEFAULT_MODEL=gemini-4-hydrogen
+STANDARD_MODEL=gemini-4-hydrogen
+ADVANCED_MODEL=gemini-4-neon
 ```
 
 ### 2. Start everything
@@ -138,9 +138,9 @@ USE_SQLITE=true
 
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=AIza...
-DEFAULT_MODEL=gemini-3.5-flash-lite
-STANDARD_MODEL=gemini-3.8-flash
-ADVANCED_MODEL=gemini-3.1-pro-preview
+DEFAULT_MODEL=gemini-4-hydrogen
+STANDARD_MODEL=gemini-4-hydrogen
+ADVANCED_MODEL=gemini-4-neon
 ```
 
 ### 2. Start
@@ -170,9 +170,9 @@ pip install -r requirements.txt
 USE_SQLITE=true
 LLM_PROVIDER=gemini
 GEMINI_API_KEY=AIza...
-DEFAULT_MODEL=gemini-3.5-flash-lite
-STANDARD_MODEL=gemini-3.8-flash
-ADVANCED_MODEL=gemini-3.1-pro-preview
+DEFAULT_MODEL=gemini-4-hydrogen
+STANDARD_MODEL=gemini-4-hydrogen
+ADVANCED_MODEL=gemini-4-neon
 ```
 
 Same provider options as the Docker section apply.
@@ -311,11 +311,11 @@ A session records the mode it started in. If you change the mode to the other si
 
 | Provider | `LLM_PROVIDER` | Key variable | Fast (`DEFAULT_MODEL`) | Standard (`STANDARD_MODEL`) | Advanced (`ADVANCED_MODEL`) |
 |---|---|---|---|---|---|
-| Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-3.1-pro-preview` |
+| Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-4-hydrogen` | `gemini-4-hydrogen` | `gemini-4-neon` |
 | Claude | `anthropic` | `ANTHROPIC_API_KEY` | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
 | OpenAI | `openai` | `OPENAI_API_KEY` | `gpt-6-luna` | `gpt-6.1-sol` | `gpt-6-astra` |
 | Ollama | `ollama` | *(none)* | set via `DEFAULT_MODEL` | set via `STANDARD_MODEL` | set via `ADVANCED_MODEL` |
-| Vertex AI | `vertexai` | `GCP_PROJECT_ID` + `GCP_REGION` | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-3.1-pro-preview` |
+| Vertex AI | `vertexai` | `GCP_PROJECT_ID` + `GCP_REGION` | `gemini-4-hydrogen` | `gemini-4-hydrogen` | `gemini-4-neon` |
 
 ### Model tiers
 
@@ -331,7 +331,7 @@ All workflow agents use abstract tiers (`fast`, `standard`, `advanced`) rather t
 
 `DEFAULT_MODEL`, `STANDARD_MODEL`, and `ADVANCED_MODEL` accept any model name your provider account has access to — you are not limited to the table above. Newer, more capable models are also supported and selectable on the setup page for Gemini and Claude:
 
-- **Gemini 3 family** — e.g. `gemini-3.1-flash-lite` (GA as of May 2026 — note: no `-preview` suffix, that alias has been retired), `gemini-3-flash-preview`, `gemini-3.1-pro-preview` (Vertex AI: global location only)
+- **Gemini 4 family** - `gemini-4-hydrogen` (the Fast and Standard default, better than the older Pro models), `gemini-4-neon` (the Advanced default), and `gemini-4-carbon` (Ultra-Pro level, likely more than this app needs). Vertex AI: global location only
 - **Earlier Claude and OpenAI models** — `claude-sonnet-4-6`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-fable-5`, `gpt-4o`, `gpt-4o-mini` stay selectable on the setup page for Claude and OpenAI
 
 These generally improve output quality but cost more per call than the defaults above — use them for `STANDARD_MODEL` / `ADVANCED_MODEL` on workflows where the extra quality is worth the spend. Preview model names change as Google/Anthropic promote them to general availability — if you get a 404/"model not found" on one of these, check whether the `-preview` suffix has been dropped.

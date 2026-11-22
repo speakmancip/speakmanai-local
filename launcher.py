@@ -38,9 +38,9 @@ PORT = int(os.environ.get("SPEAKMANAI_PORT", "8000"))
 # reference them are remapped to the current default for the same tier.
 _RETIRED_MODEL_PREFIX = "gemini-2"
 _TIER_REPLACEMENTS = {
-    "default_model":  "gemini-3.5-flash-lite",
-    "standard_model": "gemini-3.8-flash",
-    "advanced_model": "gemini-3.1-pro-preview",
+    "default_model":  "gemini-4-hydrogen",
+    "standard_model": "gemini-4-hydrogen",
+    "advanced_model": "gemini-4-neon",
 }
 
 
