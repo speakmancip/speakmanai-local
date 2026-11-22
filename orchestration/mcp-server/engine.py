@@ -961,6 +961,7 @@ async def _handle_start(event: dict, queue: asyncio.Queue):
             a["agentType"] = "MCP_LLM_DELEGATE"
 
     workflow_type = workflow_doc.get("workflowType", "mcp")
+    is_planner_delegated = False  # only the planner branch below can set it; system workflows skip the planner
 
     if workflow_type == "system":
         log.info(f"[{session_id}] System workflow detected. Bypassing planner.")
