@@ -18,6 +18,7 @@
 
 Run **Update workflows** on the setup page to pick these up on an existing database.
 
+- Requirements naming dictionary: property names are copied from the field definitions catalog in whatever case it uses (snake_case or camelCase), and `json_field` defaults to that name. Before, the prompt demanded camelCase, which conflicted with a snake_case catalog. The API types designer and validator now follow `json_field` instead of assuming camelCase, and the field definitions inference rules also match `_at`, `_date`, `is_` and `has_` names.
 - Technical architect: decision records must be `Proposed`, never `Accepted` or `Approved`.
 - Field definitions: `updatedAt` is not immutable, and human review decisions are passed to the validator that checks the regenerated output.
 - Field definitions validator: `systemGenerated` and `immutable` are independent, and server-maintained mutable fields are valid.
