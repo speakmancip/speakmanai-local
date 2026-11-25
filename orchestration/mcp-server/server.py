@@ -172,6 +172,11 @@ async def list_workflows() -> str:
 
 
 
+# Largest answer submit_response accepts. Raised from 50,000 in 1.5.1: the API schema synthesis
+# merge of a mid-size project is about 58,500 characters. A fan-out join in code (1.6) may make
+# this unnecessary, so it can go back to 50,000 then.
+_MAX_RESPONSE_CHARS = 100_000
+
 # ─────────────────────────────────────────────
 # Tool 3: start_session
 # ─────────────────────────────────────────────
@@ -326,8 +331,8 @@ async def submit_response(
     caller = _caller_descriptor(mcp_ctx, executed_by)
     if not response or not response.strip():
         raise ValueError("response must be a non-empty string.")
-    if len(response) > 50000:
-        raise ValueError("response payload exceeds 50,000 character limit.")
+    if len(response) > _MAX_RESPONSE_CHARS:
+        raise ValueError(f"response payload exceeds {_MAX_RESPONSE_CHARS:,} character limit.")
 
     db = get_db(os.environ.get("RAW_EVENTS_DB_NAME", "speakmanai_db"))
     COLLECTION = os.environ.get("RAW_EVENTS_COLLECTION", "events_raw")

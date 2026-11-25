@@ -12,6 +12,7 @@
 
 - Transient model errors (rate limits, overload) are retried with exponential backoff, and the planner failure message is kept.
 - When the model stops at its output limit, the step now fails with a clear message that names the limit. Before, it was retried or scored as a partial output.
+- `submit_response` now accepts answers up to 100,000 characters (was 50,000). The API schema synthesis merge of a mid-size project is about 58,500 characters and was refused.
 - `system`-type workflows no longer crash at start (`is_planner_delegated` was unbound). No shipped workflow uses that type, so this only affected imported ones.
 
 ### Prompts
