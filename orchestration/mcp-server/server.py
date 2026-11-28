@@ -2130,7 +2130,7 @@ async def workflows_status():
 
 # Feedback goes to a public HubSpot form endpoint. No key is involved; the ids are not secrets.
 # Shown on the setup page and sent with feedback. Bump it when a release is cut.
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 
 FEEDBACK_ENDPOINT = ("https://api.hsforms.com/submissions/v3/integration/submit/"
                      "342296015/ec0616e6-8af0-4be5-84c4-0e31dfd4e457")

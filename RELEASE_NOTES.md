@@ -1,6 +1,12 @@
 # Release Notes
 
-## v1.5.1 (unreleased)
+## v1.5.1
+
+**Release:** https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.1
+
+### The short version
+
+v1.5.1 moves the default models to Gemini 4, retries transient model errors, fails a step clearly when the model hits its output limit, and corrects several prompts. The skills and the exe layout are unchanged from v1.5.0, so clients need no change.
 
 ### Models
 
