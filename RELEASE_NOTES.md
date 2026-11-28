@@ -1,5 +1,35 @@
 # Release Notes
 
+## v1.5.1
+
+**Release:** https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.1
+
+### The short version
+
+v1.5.1 moves the default models to Gemini 4, retries transient model errors, fails a step clearly when the model hits its output limit, and corrects several prompts. The skills and the exe layout are unchanged from v1.5.0, so clients need no change.
+
+### Models
+
+- **Gemini 4 is now the default family.** Fast and Standard use `gemini-4-hydrogen`, Advanced uses `gemini-4-neon`. `gemini-4-carbon` (Ultra-Pro level, likely more than this app needs) is selectable on the setup page. Gemini 3 and `gemini-4-argon` are no longer offered in the dropdowns. A saved configuration that names a Gemini 3 model keeps working until you change it.
+- Saved Fast, Standard and Advanced models were ignored on Vertex AI. Vertex AI is now treated as the Gemini family when a saved model is checked.
+- Temperature is not sent to Gemini 3 or Gemini 4 models.
+
+### Reliability
+
+- Transient model errors (rate limits, overload) are retried with exponential backoff, and the planner failure message is kept.
+- When the model stops at its output limit, the step now fails with a clear message that names the limit. Before, it was retried or scored as a partial output.
+- `submit_response` now accepts answers up to 100,000 characters (was 50,000). The API schema synthesis merge of a mid-size project is about 58,500 characters and was refused.
+- `system`-type workflows no longer crash at start (`is_planner_delegated` was unbound). No shipped workflow uses that type, so this only affected imported ones.
+
+### Prompts
+
+Run **Update workflows** on the setup page to pick these up on an existing database.
+
+- Requirements naming dictionary: property names are copied from the field definitions catalog in whatever case it uses (snake_case or camelCase), and `json_field` defaults to that name. Before, the prompt demanded camelCase, which conflicted with a snake_case catalog. The API types designer and validator now follow `json_field` instead of assuming camelCase, and the field definitions inference rules also match `_at`, `_date`, `is_` and `has_` names.
+- Technical architect: decision records must be `Proposed`, never `Accepted` or `Approved`.
+- Field definitions: `updatedAt` is not immutable, and human review decisions are passed to the validator that checks the regenerated output.
+- Field definitions validator: `systemGenerated` and `immutable` are independent, and server-maintained mutable fields are valid.
+
 ## v1.5.0
 
 **Release:** https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.0

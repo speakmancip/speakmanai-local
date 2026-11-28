@@ -6,7 +6,7 @@
 
 Built-in workflows cover the whole idea-to-architecture arc — **Sizing**, **Solution Architecture**, **Requirements Engineering**, **UX Design** — plus a **Workflow Builder** for creating your own pipelines. Every workflow is a coordinated chain of AI agents that collaborate, validate each other's outputs, and (where the task calls for it) pause for a real human review before continuing.
 
-**Latest release: [v1.5.0](https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.0)**: one download with the skills included, and a fresh install runs through your own assistant with no API key. Adds a Remote access gate and token, a record of who did each step, and a mode guard for running sessions. See [release notes](RELEASE_NOTES.md#v150). Builds on [v1.4.1](RELEASE_NOTES.md#v141), which fixed garbled punctuation in two bundled workflows.
+**Latest release: [v1.5.1](https://github.com/speakmancip/speakmanai-local/releases/tag/v1.5.1)**: Gemini 4 models (hydrogen, neon, carbon), retry on transient model errors, a clear failure when the model hits its output limit, and corrected requirements and architecture prompts. See [release notes](RELEASE_NOTES.md#v151). Builds on [v1.5.0](RELEASE_NOTES.md#v150): one download with the skills included, and a fresh install runs through your own assistant with no API key.
 
 ---
 
@@ -99,7 +99,7 @@ The delegate-first sibling of the workflow builder above. Produces workflows whe
 
 | Provider | Fast | Standard | Advanced |
 |---|---|---|---|
-| **Gemini** (recommended) | `gemini-3.5-flash-lite` | `gemini-3.8-flash` | `gemini-3.1-pro-preview` |
+| **Gemini** (recommended) | `gemini-4-hydrogen` | `gemini-4-hydrogen` | `gemini-4-neon` |
 | **Claude** | `claude-sonnet-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
 | **OpenAI** | `gpt-6-luna` | `gpt-6.1-sol` | `gpt-6-astra` |
 | **Ollama** | Local inference — 14B+ model strongly recommended (see below) | | |

@@ -172,6 +172,11 @@ async def list_workflows() -> str:
 
 
 
+# Largest answer submit_response accepts. Raised from 50,000 in 1.5.1: the API schema synthesis
+# merge of a mid-size project is about 58,500 characters. A fan-out join in code (1.6) may make
+# this unnecessary, so it can go back to 50,000 then.
+_MAX_RESPONSE_CHARS = 100_000
+
 # ─────────────────────────────────────────────
 # Tool 3: start_session
 # ─────────────────────────────────────────────
@@ -326,8 +331,8 @@ async def submit_response(
     caller = _caller_descriptor(mcp_ctx, executed_by)
     if not response or not response.strip():
         raise ValueError("response must be a non-empty string.")
-    if len(response) > 50000:
-        raise ValueError("response payload exceeds 50,000 character limit.")
+    if len(response) > _MAX_RESPONSE_CHARS:
+        raise ValueError(f"response payload exceeds {_MAX_RESPONSE_CHARS:,} character limit.")
 
     db = get_db(os.environ.get("RAW_EVENTS_DB_NAME", "speakmanai_db"))
     COLLECTION = os.environ.get("RAW_EVENTS_COLLECTION", "events_raw")
@@ -511,7 +516,7 @@ async def poll_workflow(mcp_ctx: Context, session_id: str = "", sid: str = "") -
     is_system_session = session_workflow_type == "system"
 
     if is_failed:
-        error_msg = doc.get("error_message", "Workflow failed - check agent configuration.")
+        error_msg = doc.get("error_message") or "Workflow failed - check agent configuration."
         raise RuntimeError(f"Workflow {session_id} failed: {error_msg}")
 
     is_awaiting_input = current_status == "AWAITING_INPUT"
@@ -1716,7 +1721,7 @@ async def quit_server():
 _CONFIG_PATH = Path.home() / ".speakmanai" / "config.json"
 
 _PROVIDER_MODELS = {
-    "gemini":    {"fast": "gemini-3.5-flash-lite", "standard": "gemini-3.8-flash",  "advanced": "gemini-3.1-pro-preview"},
+    "gemini":    {"fast": "gemini-4-hydrogen", "standard": "gemini-4-hydrogen",  "advanced": "gemini-4-neon"},
     "anthropic": {"fast": "claude-sonnet-5-5", "standard": "claude-sonnet-5-5", "advanced": "claude-opus-5-5"},
     "openai":    {"fast": "gpt-6-luna",       "standard": "gpt-6.1-sol",       "advanced": "gpt-6-astra"},
     "ollama":    {"fast": "",                      "standard": "",                  "advanced": ""},
@@ -2125,7 +2130,7 @@ async def workflows_status():
 
 # Feedback goes to a public HubSpot form endpoint. No key is involved; the ids are not secrets.
 # Shown on the setup page and sent with feedback. Bump it when a release is cut.
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 
 FEEDBACK_ENDPOINT = ("https://api.hsforms.com/submissions/v3/integration/submit/"
                      "342296015/ec0616e6-8af0-4be5-84c4-0e31dfd4e457")
@@ -2511,10 +2516,10 @@ def _build_setup_html(cfg: dict) -> str:
 
 <script>
 const MODELS = {{
-  gemini:    {{ fast: ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'], standard: ['gemini-3.8-flash','gemini-3-flash-preview','gemini-3.5-flash-lite'], advanced: ['gemini-3.1-pro-preview','gemini-3.8-flash'] }},
+  gemini:    {{ fast: ['gemini-4-hydrogen','gemini-4-neon'], standard: ['gemini-4-hydrogen','gemini-4-neon','gemini-4-carbon'], advanced: ['gemini-4-neon','gemini-4-hydrogen','gemini-4-carbon'] }},
   anthropic: {{ fast: ['claude-sonnet-5-5','claude-opus-5-5'], standard: ['claude-sonnet-5-5','claude-sonnet-4-6','claude-sonnet-5'], advanced: ['claude-opus-5-5','claude-sonnet-5-5','claude-opus-4-8','claude-sonnet-4-6','claude-sonnet-5','claude-fable-5'] }},
   openai:    {{ fast: ['gpt-6-luna','gpt-6.1-sol','gpt-4o-mini'], standard: ['gpt-6.1-sol','gpt-6-luna','gpt-4o'], advanced: ['gpt-6-astra','gpt-6.1-sol','gpt-4o'] }},
-  vertexai:  {{ fast: ['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash'], standard: ['gemini-3.8-flash','gemini-3-flash-preview','gemini-3.5-flash-lite'], advanced: ['gemini-3.1-pro-preview','gemini-3.8-flash'] }},
+  vertexai:  {{ fast: ['gemini-4-hydrogen','gemini-4-neon'], standard: ['gemini-4-hydrogen','gemini-4-neon','gemini-4-carbon'], advanced: ['gemini-4-neon','gemini-4-hydrogen','gemini-4-carbon'] }},
   ollama:    {{ fast: [], standard: [], advanced: [] }},
 }};
 const PROVIDER_NAMES = {{ gemini: 'Gemini', anthropic: 'Claude', openai: 'OpenAI', vertexai: 'Vertex AI', ollama: 'Ollama' }};

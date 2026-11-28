@@ -37,7 +37,7 @@ def _cfg():
     """Return current provider config from environment (live — no restart needed)."""
     return {
         "provider":        os.environ.get("LLM_PROVIDER", "gemini").lower(),
-        "default_model":   os.environ.get("DEFAULT_MODEL", "gemini-3.5-flash-lite"),
+        "default_model":   os.environ.get("DEFAULT_MODEL", "gemini-4-hydrogen"),
         "standard_model":  os.environ.get("STANDARD_MODEL", ""),
         "advanced_model":  os.environ.get("ADVANCED_MODEL", ""),
         "ollama_url":      os.environ.get("OLLAMA_BASE_URL", "http://host.docker.internal:11434"),
@@ -52,7 +52,7 @@ def _cfg():
 # Keep module-level aliases for any code that references them directly (backwards compat)
 # These reflect startup values only — use _cfg() inside functions for live values.
 LLM_PROVIDER        = os.environ.get("LLM_PROVIDER", "gemini").lower()
-DEFAULT_MODEL       = os.environ.get("DEFAULT_MODEL", "gemini-3.5-flash-lite")
+DEFAULT_MODEL       = os.environ.get("DEFAULT_MODEL", "gemini-4-hydrogen")
 STANDARD_MODEL      = os.environ.get("STANDARD_MODEL", "")
 ADVANCED_MODEL      = os.environ.get("ADVANCED_MODEL", "")
 OLLAMA_BASE_URL     = os.environ.get("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
@@ -60,8 +60,8 @@ OLLAMA_FALLBACK_MODEL = os.environ.get("OLLAMA_FALLBACK_MODEL", "llama3")
 
 # ── Abstract model tier → provider model mapping ──────────────────────────
 MODEL_TIERS = {
-    "gemini":    {"fast": "gemini-3.5-flash-lite", "standard": "gemini-3.8-flash", "advanced": "gemini-3.1-pro-preview"},
-    "vertexai":  {"fast": "gemini-3.5-flash-lite", "standard": "gemini-3.8-flash", "advanced": "gemini-3.1-pro-preview"},
+    "gemini":    {"fast": "gemini-4-hydrogen", "standard": "gemini-4-hydrogen", "advanced": "gemini-4-neon"},
+    "vertexai":  {"fast": "gemini-4-hydrogen", "standard": "gemini-4-hydrogen", "advanced": "gemini-4-neon"},
     "anthropic": {"fast": "claude-sonnet-5-5", "standard": "claude-sonnet-5-5", "advanced": "claude-opus-5-5"},
     "openai":    {"fast": "gpt-6-luna",       "standard": "gpt-6.1-sol",       "advanced": "gpt-6-astra"},
     "ollama":    {"fast": None,                "standard": None,               "advanced": None},
@@ -69,7 +69,8 @@ MODEL_TIERS = {
 
 # Reverse map: known model name → tier (used for cross-provider conflict resolution)
 _MODEL_TO_TIER = {
-    "gemini-3.1-pro-preview": "advanced", "gemini-3.8-flash": "standard",
+    "gemini-3.1-pro-preview": "advanced", "gemini-4-argon": "advanced", "gemini-4-neon": "advanced", "gemini-4-carbon": "advanced",
+    "gemini-3.8-flash": "standard", "gemini-4-hydrogen": "standard",
     "gemini-3-flash-preview": "standard",
     "gemini-3.5-flash-lite": "fast", "gemini-3.1-flash-lite": "fast",
     "claude-opus-5-5": "advanced",  "claude-sonnet-5-5": "standard",
@@ -146,6 +147,11 @@ JSON Structure Requirement:
 }"""
 
 
+def _model_family(provider: str) -> str:
+    """Vertex AI serves the same Gemini models, so it counts as the gemini family when checking a saved model."""
+    return "gemini" if provider == "vertexai" else provider
+
+
 def _resolve_model(model_name: str) -> tuple[str, str]:
     """
     Resolve an agent model string to (active_provider, bare_model_name).
@@ -169,7 +175,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             fast_provider = next(
                 (p for p, t in MODEL_TIERS.items() if default in t.values()), None
             )
-            if fast_provider is None or fast_provider == provider:
+            if fast_provider is None or _model_family(fast_provider) == _model_family(provider):
                 return provider, default
             # Mismatch — fall through to tier lookup
         if model_name == "standard" and standard:
@@ -177,7 +183,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             std_provider = next(
                 (p for p, t in MODEL_TIERS.items() if standard in t.values()), None
             )
-            if std_provider is None or std_provider == provider:
+            if std_provider is None or _model_family(std_provider) == _model_family(provider):
                 return provider, standard
             # Mismatch — fall through to tier lookup
         if model_name == "advanced" and advanced:
@@ -185,7 +191,7 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
             adv_provider = next(
                 (p for p, t in MODEL_TIERS.items() if advanced in t.values()), None
             )
-            if adv_provider is None or adv_provider == provider:
+            if adv_provider is None or _model_family(adv_provider) == _model_family(provider):
                 return provider, advanced
             # Mismatch — fall through to tier lookup
         resolved = tiers.get(model_name) or default
@@ -218,13 +224,53 @@ def _resolve_model(model_name: str) -> tuple[str, str]:
     return provider, model_name
 
 
+# Transient model errors (rate limit, overload) are retried with exponential backoff and jitter:
+# wait = base * 2**attempt + jitter, so 2, 4, 8, 16, 32 seconds (plus up to 1s) for 5 retries.
+_LLM_MAX_RETRIES = 5
+_LLM_BASE_BACKOFF = 2.0
+_TRANSIENT_STATUS = {429, 500, 502, 503, 504}
+_TRANSIENT_MARKERS = ("RESOURCE_EXHAUSTED", "UNAVAILABLE", "Too Many Requests", "overloaded")
+
+
+class LLMOutputTruncated(Exception):
+    """The model hit its output limit. Not transient: retrying the same request cuts off at the
+    same place, so it is not retried and the step fails with this message."""
+
+
+def _is_transient_llm_error(e: Exception) -> bool:
+    """True for a rate limit or temporary server error from any provider SDK."""
+    code = getattr(e, "status_code", None) or getattr(e, "code", None)
+    if code is None:
+        code = getattr(getattr(e, "response", None), "status_code", None)
+    if isinstance(code, int) and code in _TRANSIENT_STATUS:
+        return True
+    return any(m in str(e) for m in _TRANSIENT_MARKERS)
+
+
 async def _call_llm(system_prompt: str, user_content: str, model_name: str, mime_type: str, temperature: float = 0.0) -> str:
+    """Calls the model, retrying transient errors (429, 5xx, RESOURCE_EXHAUSTED, UNAVAILABLE).
+    Covers the planner, AI steps, validators and document generation."""
+    import random
+    for attempt in range(_LLM_MAX_RETRIES + 1):
+        try:
+            return await _call_llm_once(system_prompt, user_content, model_name, mime_type, temperature)
+        except Exception as e:
+            if attempt >= _LLM_MAX_RETRIES or not _is_transient_llm_error(e):
+                raise
+            wait = _LLM_BASE_BACKOFF * (2 ** attempt) + random.uniform(0, 1)
+            log.warning(f"_call_llm transient error (attempt {attempt + 1} of {_LLM_MAX_RETRIES + 1}), retrying in {wait:.1f}s: {str(e)[:200]}")
+            await asyncio.sleep(wait)
+
+
+async def _call_llm_once(system_prompt: str, user_content: str, model_name: str, mime_type: str, temperature: float = 0.0) -> str:
     """Unified LLM caller: routes to Gemini/Vertex, Anthropic, OpenAI, or Ollama.
     Reads config live from os.environ — no restart needed after /api/config changes."""
 
     cfg = _cfg()
     active_provider, model_name = _resolve_model(model_name)
     log.info(f"_call_llm provider={active_provider} model={model_name}")
+    finish_reason = None   # why the model stopped, where the provider reports it
+    truncated = False      # True when it stopped at its output limit, so the text is incomplete
 
     # ── Ollama ────────────────────────────────────────────────────────────────
     if active_provider == "ollama":
@@ -250,6 +296,10 @@ async def _call_llm(system_prompt: str, user_content: str, model_name: str, mime
             messages=[{"role": "user", "content": user_content}],
         ) as stream:
             result_text = await stream.get_final_text()
+            final_message = await stream.get_final_message()
+            finish_reason = getattr(final_message, "stop_reason", None)
+            if finish_reason == "max_tokens":
+                truncated = True
 
     # ── OpenAI ────────────────────────────────────────────────────────────────
     elif active_provider == "openai":
@@ -263,6 +313,9 @@ async def _call_llm(system_prompt: str, user_content: str, model_name: str, mime
             ],
         )
         result_text = response.choices[0].message.content or ""
+        finish_reason = response.choices[0].finish_reason
+        if finish_reason == "length":
+            truncated = True
 
     # ── Gemini / Vertex AI ────────────────────────────────────────────────────
     else:
@@ -275,7 +328,7 @@ async def _call_llm(system_prompt: str, user_content: str, model_name: str, mime
             "system_instruction": system_prompt,
             "response_mime_type": mime_type,
         }
-        if not model_name.startswith("gemini-3"):
+        if not model_name.startswith(("gemini-3", "gemini-4")):
             _gemini_config_kwargs["temperature"] = temperature
         response = await client.aio.models.generate_content(
             model=model_name,
@@ -283,6 +336,21 @@ async def _call_llm(system_prompt: str, user_content: str, model_name: str, mime
             config=_genai_types.GenerateContentConfig(**_gemini_config_kwargs),
         )
         result_text = response.text
+        cands = getattr(response, "candidates", None) or []
+        finish_reason = getattr(cands[0], "finish_reason", None) if cands else None
+        if finish_reason is not None:
+            finish_reason = getattr(finish_reason, "name", str(finish_reason))
+            if finish_reason == "MAX_TOKENS":
+                truncated = True
+
+    log.info(f"_call_llm finished provider={active_provider} model={model_name} finish_reason={finish_reason} chars={len(result_text or '')}")
+    if truncated:
+        log.error(f"--- TRUNCATED LLM RESPONSE START ---\n{result_text}\n--- TRUNCATED LLM RESPONSE END ---")
+        raise LLMOutputTruncated(
+            f"The model stopped because it reached its output limit ({finish_reason}) after "
+            f"{len(result_text or '')} characters, so the output is incomplete. The input is too "
+            "large to produce in one step. Split the work into smaller parts instead of retrying."
+        )
 
     log.info(f"--- RAW LLM RESPONSE START ---\n{result_text}\n--- RAW LLM RESPONSE END ---")
 
@@ -417,6 +485,21 @@ async def build_project_record(session_id: str, db):
         "outputs": {"sections": sections, "document": None, "items_json": None}
     }
     await db["projects"].update_one({"session_id": session_id}, {"$set": project_doc}, upsert=True)
+
+
+def _collect_hitl_feedback(events: list, step_idx) -> str:
+    """Human 'Update' feedback given so far at one step, oldest first. The validator that runs
+    after a regeneration needs it, or it scores the output against its own checks and pulls the
+    revision back toward what the person just rejected."""
+    out = []
+    for e in events:
+        attrs = e.get("attributes", {})
+        if attrs.get("hitl_retry") != "true" or str(attrs.get("current_step_index")) != str(step_idx):
+            continue
+        fb = (e.get("data", {}).get("execution_context", {}) or {}).get("hitl_feedback")
+        if fb:
+            out.append(f"Round {attrs.get('hitl_loop', '?')}:\n{fb}")
+    return "\n\n".join(out)
 
 
 def _compile_dependencies_context(agent_config: dict, events: list) -> str:
@@ -878,7 +961,8 @@ async def _handle_start(event: dict, queue: asyncio.Queue):
             a["agentType"] = "MCP_LLM_DELEGATE"
 
     workflow_type = workflow_doc.get("workflowType", "mcp")
-    
+    is_planner_delegated = False  # only the planner branch below can set it; system workflows skip the planner
+
     if workflow_type == "system":
         log.info(f"[{session_id}] System workflow detected. Bypassing planner.")
         steps = [{"step_index": i, "step_type": "AI" if not a.get("agentType", "").startswith("MCP_") else "MCP_PAUSE", "agents": [a["agentId"]]} for i, a in enumerate(workflow_agents)]
@@ -955,6 +1039,7 @@ async def _handle_start(event: dict, queue: asyncio.Queue):
                     "data": {"error_message": f"Planner failed: {str(e)}"}
                 }
                 await _log_event_to_db(session_id, error_event, db)
+                await db["events_raw"].update_one({"session_id": session_id}, {"$set": {"current_status": "FAILED", "error_message": f"Planner failed: {str(e)}"}})
                 return
 
     if is_planner_delegated and workflow_type != "system":
@@ -1381,6 +1466,15 @@ async def _handle_validate_step(event: dict, queue: asyncio.Queue):
         validator_user_content = f"# OUTPUT UNDER REVIEW ({agent_id})\n{content_to_validate}"
         if dep_context:
             validator_user_content += f"\n\n{dep_context}"
+        human_decisions = _collect_hitl_feedback(events, current_step_idx)
+        if human_decisions:
+            validator_user_content += (
+                "\n\n# HUMAN REVIEWER DECISIONS (already applied to the output under review)\n"
+                "A person reviewed earlier versions of this output and asked for the changes below. "
+                "These are owner decisions. Do not fail the output for following them, and do not "
+                "ask for them to be reversed. Judge the rest of the output against your checks.\n\n"
+                f"{human_decisions}"
+            )
 
         log.info(f"[{session_id}] Running validation loop {validation_loop+1}/{max_loops} with {validator_agent_id}...")
         validated_by = {"agent": validator_agent_id, "kind": "engine_model", "provider": LLM_PROVIDER,
